@@ -871,14 +871,14 @@
     <main class="page">
       <header class="top">
         <span class="pill">交互原型 · 评审用 · 所有行为均为页面内模拟</span>
-        <span>分支 <code>feat/request-secret</code> · 一期已实现，未合并</span>
+        <span>分支 <code>feat/request-secret</code> · 已实现，PR #6990 评审中</span>
       </header>
       <h1>让 Agent 安全地向用户要密钥</h1>
       <p class="lede">
         现在模型需要 API
         token、密码时，只能让用户把它贴进聊天框：值会留在对话记录里、发给模型服务商、进日志。新工具
-        <code>request_secret</code> 改成：在对话里弹一张安全卡片，用户填进卡片。值只进 Cola
-        的临时密钥存储；模型只拿到「怎么引用它」，命令输出里出现的值会被替换成
+        <code>request_secret</code> 改成：在对话里弹一张安全卡片，用户填进卡片。值只存进这台电脑上
+        Cola 的密钥文件，以后直接复用；模型只拿到「怎么引用它」，命令输出里出现的值会被替换成
         <code>[REDACTED:名字]</code>。
       </p>
 
@@ -927,8 +927,11 @@
               <div id="i-frames"><span class="empty">暂无</span></div>
             </div>
             <div>
-              <h3>Cola 临时保存的密钥</h3>
-              <p class="hint">只在 Cola 后台进程的内存里，24 小时过期，退出即清空。</p>
+              <h3>Cola 保存的密钥</h3>
+              <p class="hint">
+                存在这台电脑上 Cola 的密钥文件里，下次要同一个密钥时直接用，不再询问。可在设置 →
+                隐私里删除。
+              </p>
               <div id="i-store"><span class="empty">空</span></div>
             </div>
           </aside>
@@ -955,7 +958,7 @@
               </div>
               <div class="dfx-box" id="dfx-mem">
                 <div class="dfx-bh">
-                  <svg class="i" aria-hidden="true"><use href="#i-chip" /></svg>Cola 后台 · 内存
+                  <svg class="i" aria-hidden="true"><use href="#i-chip" /></svg>Cola 的密钥文件
                 </div>
                 <div class="dfx-body"></div>
               </div>
@@ -1038,14 +1041,39 @@
                 <td>这一轮被中断</td>
               </tr>
               <tr>
-                <td>要长期用（比如配置 MCP）</td>
-                <td>Cola 把值写进对应的配置文件，以后不用再填</td>
+                <td>之前已经保存过</td>
+                <td>不弹卡片，Cola 直接用，换一个对话或重启后也一样</td>
+                <td>已保存、没有再问用户，以及怎么引用它</td>
+              </tr>
+              <tr>
+                <td>保存的值失效了（过期或被撤销）</td>
+                <td>再弹一次卡片，新值覆盖旧值</td>
+                <td>怎么引用它，不含值</td>
+              </tr>
+              <tr>
+                <td>用户想删掉</td>
+                <td>设置 → 隐私里列出保存的密钥（名称和日期，不显示值），可以逐个删除</td>
+                <td>不知情；下次需要时会重新请求</td>
+              </tr>
+              <tr>
+                <td>要写进别处（比如 MCP 配置）</td>
+                <td>Cola 把值写进对应的配置文件</td>
                 <td>只知道变量名，用命令把变量写进配置，不碰明文</td>
               </tr>
               <tr>
+                <td>在聊天软件里（私聊）</td>
+                <td>Cola 发一条消息来要，用户的下一条回复被当作密钥，不进对话</td>
+                <td>怎么引用它，不含值</td>
+              </tr>
+              <tr>
+                <td>群聊</td>
+                <td>不会在群里要密钥，也不会用已保存的</td>
+                <td>不可用，请用户私聊或用桌面端</td>
+              </tr>
+              <tr>
                 <td>定时任务、后台任务</td>
-                <td>不会弹卡片，没人在等着回答</td>
-                <td>不可用，下次用户来时再说明需要什么</td>
+                <td>不会弹卡片，没人在等着回答；已保存的照常使用</td>
+                <td>已保存：怎么引用它。没保存：不可用，下次用户来时再说明需要什么</td>
               </tr>
             </tbody>
           </table>
@@ -1054,7 +1082,9 @@
 
       <footer>
         <span>实现：<code>apps/agent-runtime/src/agent/tools/request-secret/</code></span>
-        <span>卡片：<code>apps/desktop/src/renderer/components/SecretRequestBlock.tsx</code></span>
+        <span
+          >卡片：<code>apps/desktop/src/renderer/components/secret-request-block.tsx</code></span
+        >
         <span
           >脱敏扩展：<code>apps/agent-runtime/src/agent/extensions/secret-redactor.ts</code></span
         >
@@ -1179,13 +1209,13 @@
       function formatOutcome(status) {
         switch (status) {
           case 'provided':
-            return `[request_secret] The user provided "${NAME}". It is available to every bash command in this conversation as the environment variable ${ENV}; reference it as $${ENV}. You never see the value: tool output that contains it shows [REDACTED:${NAME}]. Do not print it, write it into files or chat, or pass it to a command that stores it unless the user asked for that. When the user wants it saved (e.g. in an MCP server's config), write it from the variable in a command (jq --arg); never rewrite a file from content you read back, which shows [REDACTED:${NAME}] in place of the value and would overwrite it. It is kept for this session only (at most 24 hours).`
+            return `[request_secret] The user provided "${NAME}". It is available to every bash command in this conversation as the environment variable ${ENV}; reference it as $${ENV}. You never see the value: tool output that contains it shows [REDACTED:${NAME}]. Do not print it, write it into files or chat, or pass it to a command that stores it unless the user asked for that. When the user wants it saved (e.g. in an MCP server's config), write it from the variable in a command (jq --arg); never rewrite a file from content you read back, which shows [REDACTED:${NAME}] in place of the value and would overwrite it. Cola saved it on this computer: a later request for this name in any conversation gets it without asking, and the user can delete it in Settings → Privacy.`
           case 'replied':
-            return `[request_secret] The user sent a message instead of filling in the card; no value was provided for "${NAME}". Read their message and go on from it.`
+            return `[request_secret] The user sent a message instead of filling in the card; no value was provided for "${NAME}". Their message comes next (in this turn, or as the next turn if it is not here yet): answer it, and do not ask for "${NAME}" again unless it says to.`
           case 'timeout':
             return `[request_secret] The user did not respond in time; no value was provided for "${NAME}".`
           default:
-            return `[request_secret] The request for "${NAME}" was dismissed because the turn was interrupted. No value was provided.`
+            return `[request_secret] The request for "${NAME}" was dismissed (the turn was interrupted, or a newer request replaced it). No value was provided.`
         }
       }
 
@@ -1221,11 +1251,11 @@
               .map((s) => {
                 const lines = [
                   `名字：  ${s.name}`,
-                  '会话：  桌面端主对话',
+                  '可用于：桌面端主对话',
                   `值：    ${mask(s.value)}`,
-                  `过期：  ${s.expires}`
+                  `保存于：${s.savedAt}`
                 ]
-                return `<div class="frame"><div class="frame-h"><span class="tag plain">含明文</span><span class="dir">只在 Cola 后台进程里</span></div><pre>${esc(lines.join('\n'))}</pre></div>`
+                return `<div class="frame"><div class="frame-h"><span class="tag plain">含明文</span><span class="dir">这台电脑上的密钥文件</span></div><pre>${esc(lines.join('\n'))}</pre></div>`
               })
               .join('')
           : '<span class="empty">空</span>'
@@ -1280,7 +1310,7 @@
             state.store.push({
               name: NAME,
               value: outcome.value,
-              expires: new Date(Date.now() + 864e5).toLocaleString('zh-CN', { hour12: false })
+              savedAt: new Date().toLocaleString('zh-CN', { hour12: false })
             })
           }
           state.result = formatOutcome(outcome.status)
@@ -1338,8 +1368,8 @@
             on: ['card']
           },
           {
-            title: '只交给你电脑上的 Cola 后台',
-            text: '值放进 Cola 后台的内存，作为环境变量给本对话的命令用。不写磁盘，不进日志和对话记录，24 小时后清除。',
+            title: '存在你电脑上的密钥文件里',
+            text: '值存进 Cola 数据目录里只有你能读写的密钥文件，跑命令时作为环境变量注入。不进日志和对话记录；下次要同一个密钥时直接用，不再询问。',
             on: ['card', 'mem'],
             fly: { path: ['card', 'mem'], kind: 'p', label: TOKEN }
           },
@@ -1381,7 +1411,7 @@
           body('mem').innerHTML =
             i === 0
               ? EMPTY('空')
-              : `${K('COLA_SECRET_GITHUB_TOKEN')}${C(P(TOKEN))}<small>只在内存里，24 小时后清除</small>`
+              : `${K('COLA_SECRET_GITHUB_TOKEN')}${C(P(TOKEN))}<small>在设置 → 隐私里可以删除</small>`
           let term = EMPTY('等模型写命令')
           if (i >= 3) {
             term =
