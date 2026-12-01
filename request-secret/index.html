@@ -1170,7 +1170,7 @@
           `<div class="card-h">${kindRow()}<span class="card-kind">密钥</span></div>` +
           `<p class="card-title">${esc(b.label)}</p><p class="card-reason">${esc(b.reason)}</p>` +
           `<input id="secret-input" class="card-input" aria-label="${esc(b.label)}" type="password" autocomplete="off" spellcheck="false" placeholder="${esc(b.placeholder)}">` +
-          `<div class="card-foot"><span class="card-note">${icon('shield')}<span>安全存储，绝不会展示给 Cola</span></span><button type="submit" class="card-submit" disabled>提交</button></div>`
+          `<div class="card-foot"><span class="card-note">${icon('shield')}<span>本地存储，安全可靠</span></span><button type="submit" class="card-submit" disabled>提交</button></div>`
         const input = $('input', el)
         const save = $('button[type=submit]', el)
         input.addEventListener('input', () => (save.disabled = !input.value))
